@@ -11,7 +11,13 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 const app = express();
 app.use(express.json());
+app.use(express.urlencoded({ extended: true })); // для POST-форм
 
+// Настройка pug
+app.set('view engine', 'pug');
+app.set('views', path.join(__dirname, 'views'));
+
+// --- вспомогательные функции ---
 function errorResponse(res, status, error) {
   return res.status(status).json({ ok: false, error });
 }
@@ -40,6 +46,7 @@ function stableStringify(obj) {
   return JSON.stringify(obj);
 }
 
+// --- API роуты ---
 app.get('/', (req, res) => res.send('Hello World!'));
 
 app.post('/validate-key', (req, res) => {
@@ -49,6 +56,7 @@ app.post('/validate-key', (req, res) => {
   const db = readDb();
   const entry = db.keys.find(k => k.key === key);
   if (!entry) return errorResponse(res, 404, 'Key not found');
+  if (entry.banned) return errorResponse(res, 403, 'Key is banned');
 
   res.json({
     ok: true,
@@ -66,6 +74,7 @@ app.post('/register-key', async (req, res) => {
   const entry = db.keys.find(k => k.key === key);
   if (!entry) return errorResponse(res, 404, 'Key not found');
   if (entry.registered) return errorResponse(res, 400, 'Key already registered');
+  if (entry.banned) return errorResponse(res, 403, 'Key is banned');
 
   const password = Math.random().toString(36).slice(2, 14);
 
@@ -98,6 +107,7 @@ app.post('/check-key', (req, res) => {
   const entry = db.keys.find(k => k.key === key);
   if (!entry) return errorResponse(res, 404, 'Key not found');
   if (!entry.registered) return errorResponse(res, 400, 'Key not registered');
+  if (entry.banned) return errorResponse(res, 403, 'Key is banned');
 
   if (stableStringify(entry.pcData) !== stableStringify(pcData)) {
     return errorResponse(res, 403, 'PC data does not match registered device');
@@ -112,10 +122,49 @@ app.post('/auth', (req, res) => {
 
   const db = readDb();
   const entry = db.keys.find(k => k.telegramId == telegramId && k.password === password);
-
   if (!entry) return errorResponse(res, 401, 'Invalid credentials');
+  if (entry.banned) return errorResponse(res, 403, 'Key is banned');
 
   res.json({ ok: true, message: 'Authorized', data: entry });
+});
+
+// --- Веб-интерфейс ---
+app.get('/keys', (req, res) => {
+  const db = readDb();
+  res.render('keys', { keys: db.keys });
+});
+
+app.get('/keys/:key', (req, res) => {
+  const { key } = req.params;
+  const db = readDb();
+  const entry = db.keys.find(k => k.key === key);
+  if (!entry) return res.status(404).send('Key not found');
+  res.render('key-details', { entry });
+});
+
+// Бан/разбан ключа
+app.post('/keys/:key/ban', async (req, res) => {
+  const { key } = req.params;
+  const db = readDb();
+  const entry = db.keys.find(k => k.key === key);
+  if (!entry) return res.status(404).send('Key not found');
+
+  entry.banned = !entry.banned;
+  writeDb(db);
+
+  // уведомление владельца
+  if (entry.telegramId) {
+    const statusText = entry.banned
+      ? 'Ваш ключ был забанен и больше не будет работать.'
+      : 'Ваш ключ был разблокирован и снова доступен.';
+    try {
+      await sendNotification(entry.telegramId, statusText);
+    } catch (err) {
+      console.error('Notify error', err);
+    }
+  }
+
+  res.redirect(`/keys/${key}`);
 });
 
 app.listen(PORT, HOST, () => {

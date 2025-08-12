@@ -1,0 +1,32 @@
+doctype html
+html(lang="ru")
+  head
+    meta(charset="utf-8")
+    title Детали ключа #{entry.key}
+    style.
+      body { font-family: Arial, sans-serif; padding: 20px; max-width: 900px; }
+      pre { background: #f5f5f5; padding: 10px; overflow-x: auto; }
+      a { text-decoration: none; color: blue; }
+      form { margin-top: 20px; }
+  body
+    h1 Детали ключа
+    dl
+      dt Ключ:
+      dd #{entry.key}
+      dt Telegram ID:
+      dd #{entry.telegramId || '-'}
+      dt Зарегистрирован:
+      dd #{entry.registered ? 'Да' : 'Нет'}
+      dt Дата регистрации:
+      dd #{entry.registeredAt || '-'}
+      dt Пароль:
+      dd #{entry.password || '-'}
+      dt Забанен:
+      dd #{entry.banned ? 'Да' : 'Нет'}
+    if entry.pcData
+      h2 Данные ПК
+      pre= JSON.stringify(entry.pcData, null, 2)
+    form(action=`/keys/${entry.key}/ban` method="post")
+      button(type="submit") #{entry.banned ? 'Разбанить' : 'Забанить'}
+    br
+    a(href="/keys") Назад к списку

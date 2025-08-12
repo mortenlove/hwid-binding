@@ -1,3 +1,46 @@
 {
-  "keys": []
+  "keys": [
+    {
+      "key": "15a4f950-194a-4022-85c0-887154bd7e30",
+      "telegramId": 1832108422,
+      "registered": true,
+      "createdAt": "2025-08-12T18:36:03.432Z",
+      "banned": true,
+      "pcData": {
+        "pcName": "Zephyrus",
+        "os": "Windows-10-10.0.26100-SP0",
+        "cpu": {
+          "name": "Intel(R) Core(TM) Ultra 7 155H",
+          "cores": 16,
+          "logicalProcessors": 22
+        },
+        "bios": {
+          "manufacturer": "American Megatrends International, LLC.",
+          "serialNumber": "S1NRCX01V30801A"
+        },
+        "videoCards": [
+          {
+            "name": "NVIDIA GeForce RTX 4070 Laptop GPU",
+            "manufacturer": "NVIDIA",
+            "videoProcessor": "NVIDIA GeForce RTX 4070 Laptop GPU",
+            "pnpDeviceID": "PCI\\VEN_10DE&DEV_2860&SUBSYS_1C631043&REV_A1\\4&6AD973D&0&0008"
+          },
+          {
+            "name": "Intel(R) Arc(TM) Graphics",
+            "manufacturer": "Intel Corporation",
+            "videoProcessor": "Intel(R) Arc(TM) Graphics Family",
+            "pnpDeviceID": "PCI\\VEN_8086&DEV_7D55&SUBSYS_37781043&REV_08\\3&11583659&0&10"
+          }
+        ],
+        "hdds": [
+          {
+            "model": "WD PC SN560 SDDPNQE-1T00-1102",
+            "serialNumber": "E823_8FA6_BF53_0001_001B_448B_4CC9_381A."
+          }
+        ]
+      },
+      "password": "g3jmwzwh4wa",
+      "registeredAt": "2025-08-12T19:23:01.597Z"
+    }
+  ]
 }

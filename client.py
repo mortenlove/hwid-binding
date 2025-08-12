@@ -4,37 +4,33 @@ import socket
 import json
 import requests
 import os
+from dotenv import load_dotenv
+
+# Загружаем переменные окружения из .env
+load_dotenv()
 
 REGISTERED_FILE = "registered_data.json"
-SERVER_URL = "serverurl"
-
+SERVER_URL = f"http://{os.getenv('HOST')}:{os.getenv('PORT')}"
 
 def load_registered_data():
     if not os.path.exists(REGISTERED_FILE):
         return None
     with open(REGISTERED_FILE, "r", encoding="utf-8") as f:
         data = json.load(f)
-    # возвращаем только ключ (или None)
     return data.get("key")
 
-
 def save_registered_data(key):
-    # сохраняем только ключ
     with open(REGISTERED_FILE, "w", encoding="utf-8") as f:
         json.dump({"key": key}, f, ensure_ascii=False, indent=2)
-
 
 def get_wmi_client():
     return wmi.WMI()
 
-
 def get_hostname():
     return socket.gethostname()
 
-
 def get_os_info():
     return platform.platform()
-
 
 def get_cpu_info(c):
     cpus = c.Win32_Processor()
@@ -47,7 +43,6 @@ def get_cpu_info(c):
         "logicalProcessors": cpu.NumberOfLogicalProcessors,
     }
 
-
 def get_bios_info(c):
     bios_list = c.Win32_BIOS()
     if not bios_list:
@@ -57,7 +52,6 @@ def get_bios_info(c):
         "manufacturer": bios.Manufacturer.strip() if bios.Manufacturer else "Unknown",
         "serialNumber": bios.SerialNumber.strip() if bios.SerialNumber else "Unknown",
     }
-
 
 def get_video_cards_info(c):
     video_cards = []
@@ -72,7 +66,6 @@ def get_video_cards_info(c):
         )
     return video_cards
 
-
 def get_hdd_info(c):
     hdds = []
     for disk in c.Win32_DiskDrive():
@@ -85,9 +78,9 @@ def get_hdd_info(c):
         )
     return hdds
 
-
 def compare_pc_data(server_data, local_data, path=""):
     differences = []
+
     def normalize(val):
         return val.strip().lower() if isinstance(val, str) else val
 
@@ -112,6 +105,11 @@ def compare_pc_data(server_data, local_data, path=""):
             differences.append(f"{path}: сервер='{server_data}' | локально='{local_data}'")
     return differences
 
+def check_ban_in_response(resp_json):
+    if not resp_json.get("ok", True) and resp_json.get("error") == "Key is banned":
+        print("❌ Ваш ключ заблокирован и не может быть использован.")
+        return True
+    return False
 
 def main():
     c = get_wmi_client()
@@ -128,12 +126,12 @@ def main():
 
     if reg_key:
         key = reg_key
-        print(f"Ключ загружен из файла: {key}")
+        # print(f"[DEBUG] Ключ загружен из файла: {key}")  # Тестовый вывод для разработчиков
     else:
         key = input("Введите ключ: ").strip()
 
-    print("Отправляемые данные ПК:")
-    print(json.dumps(pc_info, ensure_ascii=False, indent=2, sort_keys=True))
+    # print("[DEBUG] Отправляемые данные ПК:")  # Тестовый вывод для разработчиков
+    # print(json.dumps(pc_info, ensure_ascii=False, indent=2, sort_keys=True))  # Тестовый вывод для разработчиков
 
     try:
         resp = requests.post(
@@ -142,12 +140,29 @@ def main():
             headers={"Content-Type": "application/json; charset=utf-8"},
             timeout=10,
         )
+
+        if resp.status_code == 403:
+            try:
+                resp_json = resp.json()
+            except ValueError:
+                print("❌ Сервер вернул 403, но не прислал JSON.")
+                return
+
+            if check_ban_in_response(resp_json):
+                if os.path.exists(REGISTERED_FILE):
+                    os.remove(REGISTERED_FILE)
+                    print("🗑 Сохранённый ключ удалён.")
+                return
+            else:
+                print("❌ Доступ запрещён: ", resp_json)
+                return
+
         resp.raise_for_status()
+        resp_json = resp.json()
+
     except requests.RequestException as e:
         print(f"Ошибка при проверке ключа на сервере: {e}")
         return
-
-    resp_json = resp.json()
 
     if not resp_json.get("registered", False):
         ans = input("Сервер: ключ не зарегистрирован. Зарегистрировать? (y/n): ").strip().lower()
@@ -167,6 +182,10 @@ def main():
             print(f"Ошибка регистрации ключа на сервере: {e}")
             return
 
+        reg_json = reg_resp.json()
+        if check_ban_in_response(reg_json):
+            return
+
         save_registered_data(key)
         print("Ключ успешно зарегистрирован и сохранён.")
         return
@@ -174,9 +193,9 @@ def main():
     server_pc_data = resp_json.get("data", {}).get("pcData")
     differences = compare_pc_data(server_pc_data, pc_info)
     if differences:
-        print("Обнаружены различия в данных:")
-        for diff in differences:
-            print(f" - {diff}")
+        # print("[DEBUG] Обнаружены различия в данных:")  # Тестовый вывод для разработчиков
+        # for diff in differences:  # Тестовый вывод для разработчиков
+        #     print(f" - {diff}")  # Тестовый вывод для разработчиков
         print("Данные не совпадают — сохранение отменено.")
     else:
         print("Данные совпадают.")
